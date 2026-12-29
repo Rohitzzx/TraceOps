@@ -30,8 +30,11 @@ public class SecurityConfig {
 
         CorsConfiguration configuration = new CorsConfiguration();
 
-        configuration.setAllowedOrigins(
-            List.of("http://localhost:5173")
+        configuration.setAllowedOriginPatterns(
+            List.of(
+                "http://localhost:5173",
+                "https://*.vercel.app"
+            )
         );
 
         configuration.setAllowedMethods(
@@ -68,7 +71,10 @@ public class SecurityConfig {
 
                 .requestMatchers("/api/auth/**").permitAll()
 
-                .requestMatchers("/actuator/health").permitAll()
+                .requestMatchers(
+                    "/actuator/health",
+                    "/actuator/health/**"
+                ).permitAll()
 
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
@@ -91,7 +97,7 @@ public class SecurityConfig {
                 .hasRole("ADMIN")
 
                 .requestMatchers(HttpMethod.GET,
-                        "/api/services", "/api/services/**")
+                    "/api/services", "/api/services/**")
                 .hasAnyRole("ADMIN", "USER")
 
                 .requestMatchers(HttpMethod.PUT, "/api/incidents/**")
