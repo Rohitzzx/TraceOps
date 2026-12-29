@@ -14,6 +14,9 @@ public interface IncidentRepository extends JpaRepository<Incident, Long> {
     List<Incident> findByMonitoredServiceIdAndStatus(
             Long serviceId, String status);
 
+    List<Incident> findByMonitoredServiceIdAndStatusAndTitle(
+            Long serviceId, String status, String title);
+
     List<Incident> findByStatus(String status);
 
     List<Incident> findByMonitoredServiceId(Long serviceId);

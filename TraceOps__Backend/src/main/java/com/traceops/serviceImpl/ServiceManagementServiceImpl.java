@@ -11,14 +11,11 @@ import lombok.extern.slf4j.Slf4j;
 
 import com.traceops.entity.MonitoredService;
 import com.traceops.entity.Incident;
-
 import com.traceops.exception.ResourceNotFoundException;
 import com.traceops.exception.ResourceConflictException;
-
 import com.traceops.repository.ServiceRepository;
 import com.traceops.repository.IncidentRepository;
 import com.traceops.repository.ServiceHealthHistoryRepository;
-
 import com.traceops.service.ServiceManagementService;
 
 @Service
@@ -123,7 +120,6 @@ public class ServiceManagementServiceImpl
                         serviceId, "OPEN");
 
         if (!openIncidents.isEmpty()) {
-
             throw new ResourceConflictException(
                     "Cannot delete service because it has open incidents");
         }
@@ -152,6 +148,7 @@ public class ServiceManagementServiceImpl
                                         "Service not found with ID: " + serviceId));
 
         service.setMonitoringEnabled(false);
+        service.setStatus("PAUSED");
 
         serviceRepository.save(service);
 
@@ -169,6 +166,7 @@ public class ServiceManagementServiceImpl
                                         "Service not found with ID: " + serviceId));
 
         service.setMonitoringEnabled(true);
+        service.setStatus("UNKNOWN");
 
         serviceRepository.save(service);
 
