@@ -6,7 +6,7 @@ It helps developers monitor their applications, identify service failures, and k
 
 ## 🚀 Live Demo
 
-- **Frontend:** [TraceOps Dashboard](https://main-traceops-rohits-workspace.light-cloud.io/)
+- **Frontend:** [TraceOps Dashboard](https://trace-ops-blue.vercel.app/)
 - **Backend:** [TraceOps API](https://main-traceops-rohits-workspace.light-cloud.io/)
 - **Health Check:** [Actuator Health](https://main-traceops-rohits-workspace.light-cloud.io/actuator/health)
 
