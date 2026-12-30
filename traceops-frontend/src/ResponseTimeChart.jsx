@@ -1,162 +1,189 @@
-import {
-  User,
-  Mail,
-  ShieldCheck,
-  KeyRound,
-  Monitor,
-  Clock,
-  LogOut,
-  CheckCircle2,
-  Lock,
-  Activity,
-} from "lucide-react";
-import PageHeader from "./components/PageHeader";
+import { useEffect, useState } from "react";
+import { Activity, RefreshCw } from "lucide-react";
+import api from "./api";
 
-function Settings({ email, role, onLogout }) {
-  const accountName = email?.split("@")[0] || "User";
+function ResponseTimeChart({ services = [] }) {
+  const [selectedServiceId, setSelectedServiceId] = useState("");
+  const [history, setHistory] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  const accountDetails = [
-    { label: "Email Address", value: email || "Not available", icon: Mail },
-    { label: "Account Role", value: role === "ADMIN" ? "Administrator" : "Standard User", icon: ShieldCheck },
-    { label: "Authentication", value: "JWT Authentication", icon: KeyRound },
-  ];
+  useEffect(() => {
+    if (services.length > 0 && !selectedServiceId) {
+      setSelectedServiceId(String(services[0].id));
+    }
+  }, [services, selectedServiceId]);
 
-  const securityItems = [
-    { title: "JWT Authentication", description: "Your API requests are authenticated using a JWT token.", icon: Lock },
-    { title: "Protected API Access", description: "Backend security controls access to protected resources.", icon: ShieldCheck },
-    { title: "Session Management", description: "Your login session is maintained in this browser.", icon: Monitor },
-  ];
+  useEffect(() => {
+    if (!selectedServiceId) return;
+    let isMounted = true;
+
+    const fetchHistory = async () => {
+      try {
+        setLoading(true);
+        const response = await api.get(
+          `/services/${selectedServiceId}/history?page=0&size=24`
+        );
+        if (!isMounted) return;
+        const records = Array.isArray(response.data.content)
+          ? response.data.content
+          : [];
+        setHistory(records.reverse());
+        setError("");
+      } catch (err) {
+        console.error("Unable to fetch response-time history:", err);
+        if (isMounted) {
+          setError("Unable to load response-time history.");
+          setHistory([]);
+        }
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    };
+
+    fetchHistory();
+    const interval = setInterval(fetchHistory, 15000);
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, [selectedServiceId]);
+
+  const validRecords = history.filter(
+    (r) => r.responseTimeMs !== null && r.responseTimeMs !== undefined
+  );
+  const maxResponseTime = Math.max(
+    ...validRecords.map((r) => Number(r.responseTimeMs)),
+    1
+  );
+  const latestRecord = validRecords[validRecords.length - 1];
+  const averageResponseTime =
+    validRecords.length > 0
+      ? Math.round(
+          validRecords.reduce((s, r) => s + Number(r.responseTimeMs), 0) /
+            validRecords.length
+        )
+      : 0;
+
+  const formatTime = (date) => {
+    if (!date) return "--";
+    return new Date(date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  };
 
   return (
-    <div className="w-full min-w-0 space-y-6">
-      <PageHeader
-        eyebrow="Account"
-        title="Account Settings"
-        description="Manage your account and security information."
-      />
-
-      {/* Profile */}
-      <section className="surface p-6">
-        <div className="mb-5 flex items-center gap-2">
-          <User size={17} className="text-[color:var(--color-brand)]" />
-          <h3 className="font-semibold text-white">Profile Information</h3>
-        </div>
-
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-2xl font-bold text-white shadow-lg shadow-blue-500/20">
-            {accountName.charAt(0).toUpperCase()}
-          </div>
-          <div>
-            <h3 className="text-lg font-semibold capitalize text-white">{accountName}</h3>
-            <p className="mt-0.5 text-sm text-[color:var(--color-muted)]">{email}</p>
-            <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
-              <CheckCircle2 size={12} /> Account Active
-            </span>
-          </div>
-        </div>
-      </section>
-
-      {/* Details */}
-      <section className="surface p-6">
-        <div className="mb-5">
-          <h3 className="font-semibold text-white">Account Details</h3>
-          <p className="mt-1 text-xs text-[color:var(--color-faint)]">
-            Your current account information
-          </p>
-        </div>
-
-        <div className="space-y-2">
-          {accountDetails.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={item.label}
-                className="flex flex-col gap-3 rounded-xl border border-[color:var(--color-line)] bg-white/[0.02] p-4 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="rounded-lg bg-[color:var(--color-brand)]/10 p-2 text-[color:var(--color-brand)]">
-                    <Icon size={16} />
-                  </div>
-                  <span className="text-sm text-[color:var(--color-muted)]">{item.label}</span>
-                </div>
-                <span className="break-all text-sm font-medium text-slate-200 sm:text-right">
-                  {item.value}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Security */}
-      <section className="surface p-6">
-        <div className="mb-5">
+    <div className="p-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
           <div className="flex items-center gap-2">
-            <ShieldCheck size={17} className="text-[color:var(--color-success)]" />
-            <h3 className="font-semibold text-white">Security & Session</h3>
+            <Activity size={17} className="text-[color:var(--color-brand)]" />
+            <h3 className="font-semibold text-white">Response Time Trend</h3>
           </div>
           <p className="mt-1 text-xs text-[color:var(--color-faint)]">
-            Information about your current authentication
+            Actual response times from health checks
           </p>
         </div>
 
-        <div className="space-y-2.5">
-          {securityItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={item.title}
-                className="flex gap-3 rounded-xl border border-[color:var(--color-line)] bg-white/[0.02] p-4"
-              >
-                <div className="h-fit rounded-lg bg-emerald-500/10 p-2 text-emerald-400">
-                  <Icon size={16} />
-                </div>
-                <div className="flex-1">
-                  <h4 className="text-sm font-semibold text-slate-200">{item.title}</h4>
-                  <p className="mt-1 text-xs leading-5 text-[color:var(--color-faint)]">
-                    {item.description}
-                  </p>
-                </div>
-                <CheckCircle2 size={16} className="shrink-0 text-emerald-400" />
-              </div>
-            );
-          })}
-        </div>
-      </section>
+        <select
+          value={selectedServiceId}
+          onChange={(e) => setSelectedServiceId(e.target.value)}
+          className="input-base w-auto py-2 text-xs"
+        >
+          {services.map((s) => (
+            <option key={s.id} value={String(s.id)}>{s.name}</option>
+          ))}
+        </select>
+      </div>
 
-      {/* Session */}
-      <section className="rounded-2xl border border-[color:var(--color-brand)]/20 bg-[color:var(--color-brand)]/[0.05] p-5">
-        <div className="flex items-start gap-3">
-          <Clock size={18} className="mt-0.5 text-[color:var(--color-brand)]" />
-          <div>
-            <h3 className="text-sm font-semibold text-white">Current Browser Session</h3>
-            <p className="mt-1 text-xs leading-5 text-[color:var(--color-muted)]">
-              You are currently signed in to TraceOps on this browser. Your session ends
-              when you log out or when your authentication token expires.
-            </p>
-          </div>
+      {/* Metrics */}
+      <div className="mt-5 grid grid-cols-2 gap-3">
+        <div className="rounded-xl border border-[color:var(--color-line)] bg-white/[0.02] p-4">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-[color:var(--color-faint)]">
+            Latest
+          </p>
+          <p className="mt-1.5 text-2xl font-bold text-white">
+            {latestRecord ? `${latestRecord.responseTimeMs} ms` : "--"}
+          </p>
         </div>
-      </section>
+        <div className="rounded-xl border border-[color:var(--color-line)] bg-white/[0.02] p-4">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-[color:var(--color-faint)]">
+            Average
+          </p>
+          <p className="mt-1.5 text-2xl font-bold text-white">
+            {validRecords.length > 0 ? `${averageResponseTime} ms` : "--"}
+          </p>
+        </div>
+      </div>
 
-      {/* Logout */}
-      <section className="rounded-2xl border border-red-500/20 bg-red-500/[0.04] p-6">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <h3 className="font-semibold text-white">Sign Out</h3>
-            <p className="mt-1 text-sm text-[color:var(--color-muted)]">
-              Sign out of your current TraceOps account.
-            </p>
+      {/* Chart */}
+      <div className="mt-7">
+        {loading && history.length === 0 ? (
+          <div className="flex h-44 items-center justify-center text-sm text-[color:var(--color-faint)]">
+            Loading response-time history…
           </div>
-          <button
-            onClick={onLogout}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-500/25 bg-red-500/10 px-5 py-2.5 text-sm font-semibold text-red-300 transition hover:bg-red-500/20"
-          >
-            <LogOut size={15} /> Logout
-          </button>
+        ) : error ? (
+          <div className="flex h-44 items-center justify-center text-sm text-red-400">
+            {error}
+          </div>
+        ) : validRecords.length === 0 ? (
+          <div className="flex h-44 flex-col items-center justify-center gap-2 text-[color:var(--color-faint)]">
+            <Activity size={26} />
+            <p className="text-sm">No response-time records available yet.</p>
+          </div>
+        ) : (
+          <>
+            <div className="flex h-44 items-end gap-1.5 border-b border-[color:var(--color-line-strong)] pb-1">
+              {validRecords.map((record, index) => {
+                const height = Math.max(
+                  (Number(record.responseTimeMs) / maxResponseTime) * 100,
+                  3
+                );
+                const isDown = record.status?.toUpperCase() === "DOWN";
+                return (
+                  <div
+                    key={record.id || `${record.checkedAt}-${index}`}
+                    className="group relative flex h-full flex-1 items-end"
+                  >
+                    <div
+                      className={`w-full rounded-t-sm transition-opacity hover:opacity-80 ${
+                        isDown ? "bg-red-500/70" : "bg-blue-500/70"
+                      }`}
+                      style={{ height: `${height}%` }}
+                    />
+                    <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 hidden -translate-x-1/2 whitespace-nowrap rounded-lg border border-[color:var(--color-line-strong)] bg-[#0a1425] px-3 py-2 text-xs text-white shadow-xl group-hover:block">
+                      <p className="font-semibold">{record.responseTimeMs} ms</p>
+                      <p className="mt-0.5 text-[color:var(--color-faint)]">
+                        {formatTime(record.checkedAt)}
+                      </p>
+                      <p className="mt-0.5">{record.status}</p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-2.5 flex justify-between text-xs text-[color:var(--color-faint)]">
+              <span>{formatTime(validRecords[0].checkedAt)}</span>
+              <span>{formatTime(latestRecord.checkedAt)}</span>
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-4 text-xs text-[color:var(--color-muted)]">
+          <span className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-blue-500" /> Operational
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-red-500" /> Down
+          </span>
         </div>
-      </section>
+        <p className="flex items-center gap-1.5 text-xs text-[color:var(--color-faint)]">
+          <RefreshCw size={11} /> Auto-refresh: 15s
+        </p>
+      </div>
     </div>
   );
 }
 
-export default Settings;
+export default ResponseTimeChart;
