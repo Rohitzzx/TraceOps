@@ -2,7 +2,7 @@
 import axios from "axios";
 
 const api = axios.create({
-  baseURL: "https://traceops-backend-4i8m.onrender.com/api",
+  baseURL: "https://main-traceops-rohits-workspace.light-cloud.io/api",
   headers: {
     "Content-Type": "application/json",
   },
